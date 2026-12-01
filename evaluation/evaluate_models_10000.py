@@ -974,16 +974,15 @@ def _build_hyper_model(variant: str, *, base_ckpt: str, tok: AutoTokenizer, devi
     backbone.to(device)
     for p in backbone.parameters():
         p.requires_grad_(False)
+    reply_rows = [int(tok.convert_tokens_to_ids(REPLY_SEP_TOKEN)), int(tok.convert_tokens_to_ids(REPLY_END_TOKEN))]
     if variant == 'hyperlora':
-        reply_sep_id = int(tok.convert_tokens_to_ids(REPLY_SEP_TOKEN))
-        reply_end_id = int(tok.convert_tokens_to_ids(REPLY_END_TOKEN))
-        peft_model = HyperLoRAWrap(backbone, rank=int(peft_cfg['rank']), alpha=float(peft_cfg['alpha']), train_token_rows=[reply_sep_id, reply_end_id])
+        peft_model = HyperLoRAWrap(backbone, rank=int(peft_cfg['rank']), alpha=float(peft_cfg['alpha']), train_token_rows=reply_rows)
     elif variant == 'hyperadapter':
-        peft_model = HyperAdapterWrap(backbone, bottleneck_dim=int(peft_cfg['bottleneck']), adapter_dropout=float(peft_cfg.get('dropout', 0.0)), use_layer_norm=bool(peft_cfg.get('use_layer_norm', True)))
+        peft_model = HyperAdapterWrap(backbone, bottleneck_dim=int(peft_cfg['bottleneck']), adapter_dropout=float(peft_cfg.get('dropout', 0.0)), use_layer_norm=bool(peft_cfg.get('use_layer_norm', True)), train_token_rows=reply_rows)
     elif variant == 'hyperbias':
-        peft_model = HyperBiasWrap(backbone)
+        peft_model = HyperBiasWrap(backbone, train_token_rows=reply_rows)
     elif variant == 'hyperprefix':
-        peft_model = HyperPrefixWrap(backbone, prefix_length=int(peft_cfg['prefix_length']), dropout_prob=0.0)
+        peft_model = HyperPrefixWrap(backbone, prefix_length=int(peft_cfg['prefix_length']), dropout_prob=0.0, train_token_rows=reply_rows)
     else:
         raise ValueError(f'Unknown hyper variant: {variant}')
     out_dim = int(sum((v.numel() for v in theta_sd.values())))

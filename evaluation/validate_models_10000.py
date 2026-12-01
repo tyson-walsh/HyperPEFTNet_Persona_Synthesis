@@ -564,34 +564,34 @@ def _load_hyper_model(variant: str, models_root: Path, base_ckpt: str, tok: Auto
     hyper_group_by_layer = _cfg_bool('hyper_group_by_layer', False)
     backbone = _build_backbone(base_ckpt, tok, device)
     variant_l = variant.lower().strip()
+    train_rows: List[int] = []
+    try:
+        rid = tok.convert_tokens_to_ids(DEFAULT_REPLY_SEP_TOKEN)
+        if isinstance(rid, int) and rid >= 0:
+            train_rows.append(int(rid))
+    except Exception:
+        pass
+    try:
+        eid = tok.convert_tokens_to_ids(DEFAULT_REPLY_END_TOKEN)
+        if isinstance(eid, int) and eid >= 0:
+            train_rows.append(int(eid))
+    except Exception:
+        pass
     if variant_l == 'lora':
         lora_rank = _cfg_int('lora_rank', 32)
         lora_alpha = _cfg_float('lora_alpha', float(lora_rank))
-        train_rows: List[int] = []
-        try:
-            rid = tok.convert_tokens_to_ids(DEFAULT_REPLY_SEP_TOKEN)
-            if isinstance(rid, int) and rid >= 0:
-                train_rows.append(int(rid))
-        except Exception:
-            pass
-        try:
-            eid = tok.convert_tokens_to_ids(DEFAULT_REPLY_END_TOKEN)
-            if isinstance(eid, int) and eid >= 0:
-                train_rows.append(int(eid))
-        except Exception:
-            pass
         peft = ModelLoRAQKV(backbone, rank=lora_rank, alpha=lora_alpha, train_token_rows=train_rows)
     elif variant_l == 'adapter':
         bottleneck = _cfg_int('adapter_bottleneck', _cfg_int('adapter_bottleneck_dim', 256))
         dropout = _cfg_float('adapter_dropout', 0.0)
         use_ln = _cfg_bool('adapter_ln', False)
-        peft = ModelAdapter(backbone, bottleneck_dim=bottleneck, adapter_dropout=dropout, use_layer_norm=use_ln)
+        peft = ModelAdapter(backbone, bottleneck_dim=bottleneck, adapter_dropout=dropout, use_layer_norm=use_ln, train_token_rows=train_rows)
     elif variant_l == 'bias':
-        peft = BiasTuningModel(backbone)
+        peft = BiasTuningModel(backbone, train_token_rows=train_rows)
     elif variant_l == 'prefix':
         prefix_len = _cfg_int('prefix_length', 10)
         prefix_drop = _cfg_float('prefix_dropout', 0.0)
-        peft = ModelPrefixOnly(backbone, prefix_length=prefix_len, dropout_prob=prefix_drop)
+        peft = ModelPrefixOnly(backbone, prefix_length=prefix_len, dropout_prob=prefix_drop, train_token_rows=train_rows)
     else:
         raise ValueError(f'unknown variant: {variant}')
     exclude_ids: List[int] = []

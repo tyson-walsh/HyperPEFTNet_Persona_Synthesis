@@ -536,32 +536,14 @@ class LoRAQKV(nn.Module):
         out = base.view(Bsz, -1, 3, self.h) + upd
         return out.view(*prefix, 3 * self.h).to(x.dtype)
 
-class ModelLoRAQKV(nn.Module):
+class ReplyBoundaryRows(nn.Module):
 
-    def __init__(self, base_model: nn.Module, *, rank: int=8, alpha: float=16.0, train_token_rows: Optional[List[int]]=None, train_pad_row: bool=False) -> None:
-        super().__init__()
-        self.add_module('backbone', base_model)
-        self.config = base_model.config
-        self.gpt_neox = getattr(base_model, 'gpt_neox', None)
-        if self.gpt_neox is None:
-            raise ValueError('Expected attribute `gpt_neox` on base_model; this head targets GPT-NeoX-like models.')
-        for p in self.backbone.parameters():
-            p.requires_grad_(False)
-        for layer in self.gpt_neox.layers:
-            qkv = layer.attention.query_key_value
-            if isinstance(qkv, LoRAQKV):
-                continue
-            if not isinstance(qkv, nn.Linear):
-                raise TypeError(f'Expected nn.Linear for attention.query_key_value, got {type(qkv).__name__}')
-            layer.attention.query_key_value = LoRAQKV(qkv, rank=rank, alpha=alpha)
+    def _init_token_rows(self, train_token_rows: Optional[List[int]]) -> None:
         self._special_row_params: List[torch.nn.Parameter] = []
         self._special_row_hooks: List[Any] = []
         self._special_token_ids: List[int] = []
         if train_token_rows is not None and len(train_token_rows) > 0:
-            allow_ids = [int(x) for x in train_token_rows]
-            if train_pad_row:
-                pass
-            self._enable_token_row_training(allow_ids)
+            self._enable_token_row_training([int(x) for x in train_token_rows])
 
     def _enable_token_row_training(self, token_ids: List[int]) -> None:
         if not (hasattr(self.backbone, 'get_input_embeddings') and callable(self.backbone.get_input_embeddings)):
@@ -642,6 +624,26 @@ class ModelLoRAQKV(nn.Module):
     def special_row_params(self) -> List[torch.nn.Parameter]:
         return list(self._special_row_params)
 
+class ModelLoRAQKV(ReplyBoundaryRows):
+
+    def __init__(self, base_model: nn.Module, *, rank: int=8, alpha: float=16.0, train_token_rows: Optional[List[int]]=None) -> None:
+        super().__init__()
+        self.add_module('backbone', base_model)
+        self.config = base_model.config
+        self.gpt_neox = getattr(base_model, 'gpt_neox', None)
+        if self.gpt_neox is None:
+            raise ValueError('Expected attribute `gpt_neox` on base_model; this head targets GPT-NeoX-like models.')
+        for p in self.backbone.parameters():
+            p.requires_grad_(False)
+        for layer in self.gpt_neox.layers:
+            qkv = layer.attention.query_key_value
+            if isinstance(qkv, LoRAQKV):
+                continue
+            if not isinstance(qkv, nn.Linear):
+                raise TypeError(f'Expected nn.Linear for attention.query_key_value, got {type(qkv).__name__}')
+            layer.attention.query_key_value = LoRAQKV(qkv, rank=rank, alpha=alpha)
+        self._init_token_rows(train_token_rows)
+
     def forward(self, *args: Any, **kwargs: Any) -> Any:
         return self.backbone(*args, **kwargs)
 
@@ -673,9 +675,9 @@ class AdapterTuningWrapper(nn.Module):
         out = self.ln(base_primary + up)
         return (out, *rest) if rest else out
 
-class ModelAdapter(nn.Module):
+class ModelAdapter(ReplyBoundaryRows):
 
-    def __init__(self, base_model: nn.Module, *, bottleneck_dim: int, adapter_dropout: float=0.0, use_layer_norm: bool=False) -> None:
+    def __init__(self, base_model: nn.Module, *, bottleneck_dim: int, adapter_dropout: float=0.0, use_layer_norm: bool=False, train_token_rows: Optional[List[int]]=None) -> None:
         super().__init__()
         self.add_module('backbone', base_model)
         self.config = base_model.config
@@ -687,6 +689,7 @@ class ModelAdapter(nn.Module):
         h = int(self.config.hidden_size)
         for layer in self.gpt_neox.layers:
             layer.mlp = AdapterTuningWrapper(base_mlp=layer.mlp, hidden_dim=h, bottleneck_dim=int(bottleneck_dim), dropout_prob=float(adapter_dropout), use_layer_norm=bool(use_layer_norm))
+        self._init_token_rows(train_token_rows)
 
     def forward(self, *args: Any, **kwargs: Any) -> Any:
         return self.backbone(*args, **kwargs)
@@ -694,15 +697,16 @@ class ModelAdapter(nn.Module):
     def generate(self, *args: Any, **kwargs: Any) -> Any:
         return self.backbone.generate(*args, **kwargs)
 
-class BiasTuningModel(nn.Module):
+class BiasTuningModel(ReplyBoundaryRows):
 
-    def __init__(self, base_model: nn.Module) -> None:
+    def __init__(self, base_model: nn.Module, *, train_token_rows: Optional[List[int]]=None) -> None:
         super().__init__()
         self.add_module('backbone', base_model)
         self.config = base_model.config
         self.gpt_neox = getattr(base_model, 'gpt_neox', None)
         for (name, p) in self.backbone.named_parameters():
             p.requires_grad_('bias' in name)
+        self._init_token_rows(train_token_rows)
 
     def forward(self, *args: Any, **kwargs: Any) -> Any:
         return self.backbone(*args, **kwargs)
@@ -710,9 +714,9 @@ class BiasTuningModel(nn.Module):
     def generate(self, *args: Any, **kwargs: Any) -> Any:
         return self.backbone.generate(*args, **kwargs)
 
-class ModelPrefixOnly(nn.Module):
+class ModelPrefixOnly(ReplyBoundaryRows):
 
-    def __init__(self, base_model: nn.Module, *, prefix_length: int=10, dropout_prob: float=0.0) -> None:
+    def __init__(self, base_model: nn.Module, *, prefix_length: int=10, dropout_prob: float=0.0, train_token_rows: Optional[List[int]]=None) -> None:
         super().__init__()
         self.add_module('backbone', base_model)
         self.config = base_model.config
@@ -734,6 +738,7 @@ class ModelPrefixOnly(nn.Module):
             nn.init.normal_(v, mean=0.0, std=0.02)
             layer.register_parameter('prefix_key', k)
             layer.register_parameter('prefix_value', v)
+        self._init_token_rows(train_token_rows)
 
     def _infer_batch_device(self, **kwargs: Any) -> Tuple[int, torch.device]:
         if 'input_ids' in kwargs and kwargs['input_ids'] is not None:

@@ -1230,16 +1230,17 @@ def train(args: argparse.Namespace) -> None:
     _init_token_rows_from_id(backbone, init_ids, src_id=src_id)
     if _is_main():
         print(f"[tok] init special token rows from src_id={src_id} for ids={init_ids} ({('resumed' if resuming else 'cold')} start; seeded on every start since 2026-10-12)", flush=True)
+    reply_rows = [int(REPLY_SEP_ID), int(REPLY_END_ID)]
     if args.peft_head == 'lora':
-        peft_model = ModelLoRAQKV(backbone, rank=args.lora_rank, alpha=args.lora_alpha, train_token_rows=[int(REPLY_SEP_ID), int(REPLY_END_ID)])
+        peft_model = ModelLoRAQKV(backbone, rank=args.lora_rank, alpha=args.lora_alpha, train_token_rows=reply_rows)
     elif args.peft_head == 'adapter':
-        peft_model = ModelAdapter(backbone, bottleneck_dim=args.adapter_bottleneck, adapter_dropout=args.adapter_dropout, use_layer_norm=args.adapter_ln)
+        peft_model = ModelAdapter(backbone, bottleneck_dim=args.adapter_bottleneck, adapter_dropout=args.adapter_dropout, use_layer_norm=args.adapter_ln, train_token_rows=reply_rows)
     elif args.peft_head == 'bias':
-        peft_model = BiasTuningModel(backbone)
+        peft_model = BiasTuningModel(backbone, train_token_rows=reply_rows)
     elif args.peft_head == 'prefix':
         if not HAVE_PREFIX:
             raise RuntimeError('prefix head requested, but ModelPrefixOnly is not available in hypernetwork_structure_160M.py')
-        peft_model = ModelPrefixOnly(backbone, prefix_length=args.prefix_length, dropout_prob=args.prefix_dropout)
+        peft_model = ModelPrefixOnly(backbone, prefix_length=args.prefix_length, dropout_prob=args.prefix_dropout, train_token_rows=reply_rows)
         _seed_prefix_theta(peft_model, args)
     else:
         raise ValueError(f'Unknown --peft_head {args.peft_head}')
