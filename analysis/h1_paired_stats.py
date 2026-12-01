@@ -40,7 +40,7 @@ def _load_model_sources(dump_dir: Path) -> Dict[str, Any]:
             out[variant] = {'error': 'unreadable meta.json: %s' % e}
             continue
         src = meta.get('model_source')
-        out[variant] = src if src else 'unrecorded (pre-2026-08-12 dump)'
+        out[variant] = src if src else 'unrecorded'
     return out
 
 def _fingerprint(df: pd.DataFrame) -> str:

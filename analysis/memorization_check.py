@@ -217,9 +217,9 @@ def main() -> int:
     ap.add_argument('--workers', type=int, default=max(1, mp.cpu_count() - 2))
     ap.add_argument('--limit_rows', type=int, default=0, help='smoke mode: stop after ~N training rows')
     ap.add_argument('--gen_dir', default=str(GEN), help="the August battery's layout (chunk_*/reddit_generations_by_model)")
-    ap.add_argument('--samples_parquet', default='', help='issue 15: the pooled samples.parquet written by scripts/iui_rq1_gen_score.py')
+    ap.add_argument('--samples_parquet', default='', help='the pooled samples.parquet of generated replies')
     ap.add_argument('--fams', default='', help='with --samples_parquet: families to read, comma separated')
-    ap.add_argument('--prompts_dir', default='', help='2026-10-12: read only the fixed-prompt replies under DIR/slice_*/work (a prompts run)')
+    ap.add_argument('--prompts_dir', default='', help='read only the fixed-prompt replies under DIR/slice_*/work (a prompts run)')
     args = ap.parse_args()
     print('  loading generated text ...', flush=True)
     items = load_items(Path(args.gen_dir), args.samples_parquet, args.fams, args.prompts_dir)
@@ -247,7 +247,7 @@ def main() -> int:
     wants = ('prompt_football', 'prompt_everest', 'gold_heldout') if args.prompts_dir else ('generated', 'gold_heldout', 'shuffled')
     for want in wants:
         if not any((it['kind'] == want for it in items)):
-            raise SystemExit(f'FATAL: the {want} group is empty; the audit would report a false clean.')
+            raise SystemExit(f'FATAL: the {want} group is empty; the check would report a false clean.')
     for n in NS:
         print(f'    distinct {n:>2}-grams on the generated side: {len(sets[n]):>9,}')
     pf = pq.ParquetFile(TRAIN)

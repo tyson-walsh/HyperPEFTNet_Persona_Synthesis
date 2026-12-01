@@ -1229,7 +1229,7 @@ def train(args: argparse.Namespace) -> None:
     init_ids = [tid for tid in init_ids if tid != src_id]
     _init_token_rows_from_id(backbone, init_ids, src_id=src_id)
     if _is_main():
-        print(f"[tok] init special token rows from src_id={src_id} for ids={init_ids} ({('resumed' if resuming else 'cold')} start; seeded on every start since 2026-10-12)", flush=True)
+        print(f"[tok] init special token rows from src_id={src_id} for ids={init_ids} ({('resumed' if resuming else 'cold')} start)", flush=True)
     reply_rows = [int(REPLY_SEP_ID), int(REPLY_END_ID)]
     if args.peft_head == 'lora':
         peft_model = ModelLoRAQKV(backbone, rank=args.lora_rank, alpha=args.lora_alpha, train_token_rows=reply_rows)
@@ -1632,7 +1632,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument('--adapter_ln', action='store_true', default=False)
     ap.add_argument('--prefix_length', type=int, default=10)
     ap.add_argument('--prefix_dropout', type=float, default=0.0)
-    ap.add_argument('--prefix_theta_init', default='random', choices=['random', 'zero', 'vanilla'], help="What the FROZEN prefix placeholders hold under the generated delta. 'random' is the historical behavior, nn.init.normal_(std=0.02). 'zero' is the neutral base the other three heads already get. 'vanilla' copies the trained shared prefix head named by --prefix_theta_from. Only the hypernetwork trains in a hyper run, so whatever this sets is what the arm carries for all 21,846 updates.")
+    ap.add_argument('--prefix_theta_init', default='random', choices=['random', 'zero', 'vanilla'], help="What the frozen prefix placeholders hold under the generated delta. 'random' draws them from nn.init.normal_(std=0.02). 'zero' sets them to zeros. 'vanilla' copies the trained shared prefix head named by --prefix_theta_from. Only the hypernetwork trains in a hyper run, so this base stays fixed for the whole run.")
     ap.add_argument('--prefix_theta_from', default='', help='Path to a trained shared-head peft_placeholders.safetensors. Required by, and only read under, --prefix_theta_init vanilla.')
     ap.add_argument('--hyper_width', type=int, default=64)
     ap.add_argument('--hyper_depth', type=int, default=9)

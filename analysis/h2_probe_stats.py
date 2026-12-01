@@ -49,7 +49,7 @@ def _load(p: Path) -> Tuple[np.ndarray, np.ndarray]:
 def analyze(root: Path, *, seed_label: str, n_perm: int, representation: str='hidden', min_models: int=0, min_cohorts: int=0) -> Dict[str, Any]:
     probes = _find_probes(root, representation=representation)
     if not probes:
-        raise SystemExit('no probe_oof.npz under %s. Run validate_models_10000.py after the 2026-08-09 patch, which writes out-of-fold probe scores beside each metrics_highd.json.' % root)
+        raise SystemExit('no probe_oof.npz under %s. Run validate_models_10000.py, which writes out-of-fold probe scores beside each metrics_highd.json.' % root)
     models = sorted({k[0] for k in probes})
     cohorts = sorted({k[1] for k in probes})
     print('[h2] found %d probe files: %d models x %d cohorts (representation=%s)' % (len(probes), len(models), len(cohorts), representation))
