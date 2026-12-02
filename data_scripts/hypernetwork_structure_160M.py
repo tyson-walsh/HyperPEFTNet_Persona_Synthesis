@@ -765,21 +765,21 @@ class ModelPrefixOnly(ReplyBoundaryRows):
         return next(self.backbone.parameters()).dtype
 
     def _build_prefix_cache(self, batch_size: int, dtype: torch.dtype, device: torch.device):
-        legacy: List[Tuple[torch.Tensor, torch.Tensor]] = []
+        pairs: List[Tuple[torch.Tensor, torch.Tensor]] = []
         for layer in self.gpt_neox.layers:
             k_param: torch.Tensor = getattr(layer, 'prefix_key')
             v_param: torch.Tensor = getattr(layer, 'prefix_value')
             k = self.dropout(k_param).to(device=device, dtype=dtype).unsqueeze(0).expand(batch_size, -1, -1, -1)
             v = self.dropout(v_param).to(device=device, dtype=dtype).unsqueeze(0).expand(batch_size, -1, -1, -1)
-            legacy.append((k, v))
+            pairs.append((k, v))
         try:
             from transformers.cache_utils import StaticCache, DynamicCache
             try:
-                return StaticCache.from_legacy_cache(tuple(legacy))
+                return StaticCache.from_legacy_cache(tuple(pairs))
             except Exception:
-                return DynamicCache.from_legacy_cache(tuple(legacy))
+                return DynamicCache.from_legacy_cache(tuple(pairs))
         except Exception:
-            return tuple(legacy)
+            return tuple(pairs)
 
     def _augment_attention_mask(self, attn: Optional[torch.Tensor], batch: int, device: torch.device) -> Optional[torch.Tensor]:
         if attn is None or self.prefix_length <= 0:
@@ -1418,9 +1418,9 @@ class PEFTHypernet(nn.Module):
         return torch.cat(rows, dim=0)
 
     @torch.no_grad()
-    def generate_ctx(self, *, input_ids: torch.LongTensor, attention_mask: Optional[torch.Tensor], global_features: torch.Tensor, max_new_tokens: int=64, eos_token_id: Optional[int]=None, do_sample: bool=False, top_p: float=1.0, temperature: float=1.0, top_p_rule: str='legacy', **backbone_kwargs: Any) -> List[List[int]]:
-        if top_p_rule not in ('legacy', 'hf'):
-            raise ValueError(f"top_p_rule must be 'legacy' or 'hf', got {top_p_rule!r}")
+    def generate_ctx(self, *, input_ids: torch.LongTensor, attention_mask: Optional[torch.Tensor], global_features: torch.Tensor, max_new_tokens: int=64, eos_token_id: Optional[int]=None, do_sample: bool=False, top_p: float=1.0, temperature: float=1.0, top_p_rule: str='strict', **backbone_kwargs: Any) -> List[List[int]]:
+        if top_p_rule not in ('strict', 'hf'):
+            raise ValueError(f"top_p_rule must be 'strict' or 'hf', got {top_p_rule!r}")
         if input_ids.dim() != 2:
             raise ValueError('input_ids must be (B,S)')
         per_call_scale = backbone_kwargs.pop('delta_scale', None)

@@ -82,6 +82,7 @@ The code, the generator, the shared heads and the data are released under the MI
   series    = {IUI '27},
   year      = {2027},
   address   = {Helsinki, Finland},
-  publisher = {Association for Computing Machinery}
+  publisher = {Association for Computing Machinery},
+  doi       = {10.1145/3817122.3872921}
 }
 ```
