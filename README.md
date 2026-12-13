@@ -9,7 +9,7 @@ HyperPEFTNet gives every user of a language model their own persona without stor
 | folder | contents |
 |---|---|
 | `data/` | the six-number descriptor of each of the 10,000 users, and the three cohort label files the probes use |
-| `weights/hyperpeft_lora/` | the trained HyperPEFT-LoRA generator, its input order, its training settings, and its learned reply-boundary rows |
+| `weights/hyperpeft_<head>/` | the four trained generators (HyperPEFT-LoRA, HyperPEFT-Adapter, HyperPEFT-Bias, HyperPEFT-Prefix), each with its input order, its training settings and its learned reply-boundary rows |
 | `weights/shared_heads/` | the four shared PEFT heads the paper compares against: LoRA, bottleneck adapter, bias-only and prefix |
 | `weights/backbone_pythia_160m/` | the backbone's configuration and tokenizer; its weights file is attached to the GitHub release |
 | `training/` | the training scripts for the generator and for the shared heads |
@@ -36,8 +36,11 @@ The users were drawn from the public Pushshift Reddit archive for 2010 to 2016.
 
 ## The weights
 
-- `weights/hyperpeft_lora/final_hypernet.safetensors`: the generator at the end of training (two passes over all 10,000 users). It writes LoRA offsets for the query, key and value projections of every layer.
-- `weights/hyperpeft_lora/train_checkpoints/checkpoint_last.pt`: the reply-boundary rows HyperPEFT-LoRA learns for its two boundary tokens, in the token embedding and in the LM head (four rows, 3,072 values). The evaluation script loads them from this path.
+- `weights/hyperpeft_lora/final_hypernet.safetensors`: the HyperPEFT-LoRA generator at the end of training (two passes over all 10,000 users). It writes LoRA offsets for the query, key and value projections of every layer.
+- `weights/hyperpeft_adapter/final_hypernet.safetensors`: the HyperPEFT-Adapter generator at the end of training (two passes over all 10,000 users). It writes the weights of the bottleneck adapters on the MLP blocks. The file (113,577,792 bytes, SHA-256 `b4bdf4c006e9c588b68929f99e3e14e16bffc9ff60c8ef6ec2599d1455280a68`) is attached to release v1.0 of this repository as `hyperpeft_adapter_final_hypernet.safetensors`; download it into this folder under the name `final_hypernet.safetensors` (the second command under "Running the code").
+- `weights/hyperpeft_bias/final_hypernet.safetensors`: the HyperPEFT-Bias generator at the end of training (two passes over all 10,000 users). It writes offsets for the backbone's bias vectors.
+- `weights/hyperpeft_prefix/final_hypernet.safetensors`: the HyperPEFT-Prefix generator at the end of training (two passes over all 10,000 users). It writes the prefix vectors placed before the input.
+- `weights/hyperpeft_<head>/train_checkpoints/checkpoint_last.pt`: the reply-boundary rows each generator learns for its two boundary tokens, in the token embedding and in the LM head (four rows, 3,072 values). The evaluation script loads them from this path.
 - `weights/shared_heads/<head>/peft_placeholders.safetensors`: one shared head per PEFT family, trained on all users with the same data and schedule.
 - `weights/backbone_pythia_160m/`: the frozen backbone is EleutherAI's Pythia-160M. Its weights file, `model.safetensors` (649,308,728 bytes, SHA-256 `b0942f4b31d83c5bc1e7f97785900e5c9566d11bd7901bce1b28f8eb5750c0c4`), is attached to release v1.0 of this repository: https://github.com/tyson-walsh/HyperPEFTNet_Persona_Synthesis/releases/download/v1.0/model.safetensors. Download it into this folder before running the scripts (the first command under "Running the code").
 
@@ -49,6 +52,7 @@ To run the hidden-state probes on the released data, first convert the CSV files
 
 ```bash
 curl -L -o weights/backbone_pythia_160m/model.safetensors https://github.com/tyson-walsh/HyperPEFTNet_Persona_Synthesis/releases/download/v1.0/model.safetensors
+curl -L -o weights/hyperpeft_adapter/final_hypernet.safetensors https://github.com/tyson-walsh/HyperPEFTNet_Persona_Synthesis/releases/download/v1.0/hyperpeft_adapter_final_hypernet.safetensors
 python public_data/prepare_public_inputs.py --data data --out public_inputs
 python evaluation/validate_models_10000.py --help
 ```
