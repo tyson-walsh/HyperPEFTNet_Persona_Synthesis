@@ -12,7 +12,7 @@ HyperPEFTNet gives every user of a language model their own persona without stor
 | `weights/hyperpeft_<head>/` | the four trained generators (HyperPEFT-LoRA, HyperPEFT-Adapter, HyperPEFT-Bias, HyperPEFT-Prefix), each with its input order, its training settings and its learned reply-boundary rows |
 | `weights/shared_heads/` | the four shared PEFT heads the paper compares against: LoRA, bottleneck adapter, bias-only and prefix |
 | `weights/backbone_pythia_160m/` | the backbone's configuration and tokenizer; its weights file is attached to the GitHub release |
-| `training/` | the training scripts for the generator and for the shared heads |
+| `training/` | the training scripts for the generators and for the shared heads |
 | `data_scripts/` | feature building, cohort labels, datasets and the hypernetwork model |
 | `PEFT_scripts/` | the four PEFT modules |
 | `evaluation/` | held-out likelihood, generation metrics and the hidden-state probes |
@@ -66,7 +66,7 @@ The held-out-reply experiments need the conversation corpus itself, which is not
 3. Score held-out replies with `evaluation/evaluate_models_10000.py` and run the hidden-state probes with `evaluation/validate_models_10000.py`.
 4. Reproduce the paper's tests with the scripts in `analysis/`.
 
-This repository carries the HyperPEFT-LoRA generator and the four shared heads. It does not carry the HyperPEFT-Adapter, HyperPEFT-Bias and HyperPEFT-Prefix generators or the other comparison checkpoints the paper reports.
+This repository carries the four HyperPEFT generators (LoRA, Adapter, Bias and Prefix) and the four shared heads. It does not carry the other comparison checkpoints the paper reports.
 
 ## What is not released
 
@@ -74,7 +74,7 @@ No post text, usernames, thread identifiers, per-user adapters, or any mapping f
 
 ## License
 
-The code, the generator, the shared heads and the data are released under the MIT License (`LICENSE`). The Pythia-160M backbone is EleutherAI's work, distributed under the Apache License 2.0; its text is in `LICENSE-APACHE-2.0.txt`, and `NOTICE` says which files it covers.
+The code, the generators, the shared heads and the data are released under the MIT License (`LICENSE`). The Pythia-160M backbone is EleutherAI's work, distributed under the Apache License 2.0; its text is in `LICENSE-APACHE-2.0.txt`, and `NOTICE` says which files it covers.
 
 ## Citation
 
